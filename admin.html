@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>จัดการการจอง | ตายายพาทัวร์</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { background: var(--off); }
+    .adm { padding: 32px 0 80px; }
+    .login { max-width: 420px; margin: 40px auto; background: var(--white); border: 3px solid var(--black); border-radius: 20px; padding: 28px; box-shadow: 8px 8px 0 var(--yellow); }
+    .login .field { margin-bottom: 14px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filters input, .filters select { font: inherit; padding: .5em .8em; border: 2px solid var(--line); border-radius: 10px; background: var(--white); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+    .stat { background: var(--black); color: var(--white); border-radius: 14px; padding: 14px 16px; }
+    .stat b { display: block; font-family: var(--head); font-size: 1.8rem; color: var(--yellow); line-height: 1.1; }
+    .rows { display: grid; gap: 12px; }
+    .row { background: var(--white); border: 2px solid var(--line); border-left: 8px solid var(--yellow); border-radius: 14px; padding: 16px 18px; display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 8px 20px; align-items: start; }
+    .row[data-status="confirmed"] { border-left-color: var(--black); }
+    .row[data-status="completed"] { border-left-color: #888; opacity: .8; }
+    .row[data-status="cancelled"] { border-left-color: #ddd; opacity: .55; }
+    .row h3 { font-size: 1.05rem; margin: 0; }
+    .row p { margin: 0; font-size: .94rem; color: var(--gray); }
+    .row a { color: var(--black); font-weight: 600; }
+    .row .ctrl { display: flex; flex-direction: column; gap: 6px; min-width: 170px; }
+    .row select, .row input { font: inherit; font-size: .92rem; padding: .4em .6em; border: 2px solid var(--line); border-radius: 8px; width: 100%; }
+    .muted { color: var(--gray); }
+    @media (max-width: 860px) { .row { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a href="index.html" class="brand"><span class="brand__mark">TY</span><span class="brand__text">ตายายพาทัวร์<small>Admin · การจอง</small></span></a>
+    <button class="btn btn--yellow btn--sm" id="logoutBtn" hidden>ออกจากระบบ</button>
+  </div>
+</header>
+
+<main class="wrap adm">
+  <div id="noConfig" hidden class="login">
+    <h2>ยังไม่ได้เชื่อมฐานข้อมูล</h2>
+    <p>ใส่ <code>SUPABASE_URL</code> และ <code>SUPABASE_ANON_KEY</code> ในไฟล์ <code>js/config.js</code> และรัน <code>supabase/schema.sql</code> ก่อน (ดู README.md)</p>
+  </div>
+
+  <form id="loginForm" class="login" hidden>
+    <h2>เข้าสู่ระบบผู้ดูแล</h2>
+    <label class="field"><span>อีเมล</span><input type="email" name="email" required autocomplete="username"></label>
+    <label class="field"><span>รหัสผ่าน</span><input type="password" name="password" required autocomplete="current-password"></label>
+    <p class="form-error" id="loginErr" role="alert"></p>
+    <button class="btn btn--dark" type="submit" style="width:100%">เข้าสู่ระบบ</button>
+  </form>
+
+  <section id="dash" hidden>
+    <div class="stats">
+      <div class="stat"><b id="sPending">0</b>รอยืนยัน</div>
+      <div class="stat"><b id="sConfirmed">0</b>ยืนยันแล้ว</div>
+      <div class="stat"><b id="sUpcoming">0</b>เดินทาง 7 วันข้างหน้า</div>
+      <div class="stat"><b id="sTotal">0</b>ทั้งหมด</div>
+    </div>
+    <div class="bar">
+      <h2 style="margin:0">รายการจอง</h2>
+      <div class="filters">
+        <input type="search" id="q" placeholder="ค้นหา ชื่อ / เบอร์ / รหัส / ปลายทาง" aria-label="ค้นหา">
+        <select id="fStatus" aria-label="กรองสถานะ">
+          <option value="">ทุกสถานะ</option>
+          <option value="pending">รอยืนยัน</option>
+          <option value="confirmed">ยืนยันแล้ว</option>
+          <option value="completed">เดินทางแล้ว</option>
+          <option value="cancelled">ยกเลิก</option>
+        </select>
+        <button class="btn btn--dark btn--sm" id="reloadBtn" type="button">รีเฟรช</button>
+        <button class="btn btn--outline btn--sm" id="csvBtn" type="button">ส่งออก CSV</button>
+      </div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+</main>
+
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var CFG = window.TAYAI_CONFIG || {};
+  var $ = function (s) { return document.querySelector(s); };
+  var BUS = { vip: "VIP แอร์", fan: "พัดลม", charter: "ไม่ประจำทาง" };
+  var ST = { pending: "รอยืนยัน", confirmed: "ยืนยันแล้ว", completed: "เดินทางแล้ว", cancelled: "ยกเลิก" };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function thDate(iso) { if (!iso) return "-"; var p = iso.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" }); }
+
+  if (!CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY) { $("#noConfig").hidden = false; return; }
+  var sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  var all = [];
+
+  async function init() {
+    var s = await sb.auth.getSession();
+    if (s.data.session) showDash(); else $("#loginForm").hidden = false;
+  }
+
+  $("#loginForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("#loginErr").textContent = "";
+    var r = await sb.auth.signInWithPassword({ email: this.email.value, password: this.password.value });
+    if (r.error) { $("#loginErr").textContent = "เข้าสู่ระบบไม่สำเร็จ: " + r.error.message; return; }
+    this.hidden = true; showDash();
+  });
+  $("#logoutBtn").addEventListener("click", async function () { await sb.auth.signOut(); location.reload(); });
+
+  async function showDash() {
+    $("#dash").hidden = false; $("#logoutBtn").hidden = false;
+    await load();
+  }
+  async function load() {
+    var r = await sb.from("bookings").select("*").order("start_date", { ascending: true });
+    if (r.error) { $("#rows").innerHTML = '<p class="form-error">โหลดข้อมูลไม่ได้: ' + esc(r.error.message) + "</p>"; return; }
+    all = r.data || []; render();
+  }
+  function render() {
+    var q = $("#q").value.trim().toLowerCase(), fs = $("#fStatus").value;
+    var list = all.filter(function (b) {
+      if (fs && b.status !== fs) return false;
+      if (!q) return true;
+      return [b.code, b.name, b.phone, b.destination, b.org, b.pickup_area].join(" ").toLowerCase().indexOf(q) > -1;
+    });
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var week = new Date(today.getTime() + 7 * 864e5);
+    $("#sPending").textContent = all.filter(function (b) { return b.status === "pending"; }).length;
+    $("#sConfirmed").textContent = all.filter(function (b) { return b.status === "confirmed"; }).length;
+    $("#sUpcoming").textContent = all.filter(function (b) { var d = new Date(b.start_date + "T00:00"); return b.status !== "cancelled" && d >= today && d <= week; }).length;
+    $("#sTotal").textContent = all.length;
+
+    $("#rows").innerHTML = list.length ? list.map(function (b) {
+      return '<article class="row" data-status="' + esc(b.status) + '">' +
+        "<div><h3>" + esc(b.code) + " · " + esc(b.name) + "</h3>" +
+        '<p><a href="tel:' + esc(b.phone) + '">' + esc(b.phone) + "</a>" + (b.line_id ? " · LINE " + esc(b.line_id) : "") + "</p>" +
+        (b.org ? "<p>" + esc(b.org) + "</p>" : "") + '<p class="muted">จองเมื่อ ' + esc(new Date(b.created_at).toLocaleString("th-TH")) + "</p></div>" +
+        "<div><p><b>" + esc(thDate(b.start_date)) + (b.end_date !== b.start_date ? " – " + esc(thDate(b.end_date)) : "") + "</b> " + esc((b.pickup_time || "").slice(0, 5)) + "</p>" +
+        "<p>" + esc(b.trip_type) + "</p><p>รับ: " + esc(b.pickup_area) + (b.pickup_place ? " · " + esc(b.pickup_place) : "") + "</p>" +
+        "<p>ไป: " + esc(b.destination) + "</p></div>" +
+        "<div><p><b>" + esc(BUS[b.bus_type] || b.bus_type) + " × " + esc(b.buses) + " คัน</b></p><p>" + esc(b.passengers || "-") + " คน</p>" +
+        ((b.extras || []).length ? "<p>+ " + esc(b.extras.join(", ")) + "</p>" : "") +
+        (b.note ? "<p>📝 " + esc(b.note) + "</p>" : "") + "</div>" +
+        '<div class="ctrl"><select data-id="' + b.id + '" data-k="status" aria-label="สถานะ">' +
+        Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (k === b.status ? " selected" : "") + ">" + ST[k] + "</option>"; }).join("") +
+        '</select><input data-id="' + b.id + '" data-k="quoted_price" type="number" min="0" step="100" placeholder="ราคาเสนอ (บาท)" value="' + esc(b.quoted_price == null ? "" : b.quoted_price) + '" aria-label="ราคาเสนอ">' +
+        '<input data-id="' + b.id + '" data-k="admin_note" placeholder="บันทึกภายใน" value="' + esc(b.admin_note || "") + '" aria-label="บันทึกภายใน"></div></article>';
+    }).join("") : '<p class="muted">ไม่มีรายการ</p>';
+  }
+
+  $("#rows").addEventListener("change", async function (e) {
+    var el = e.target, id = +el.dataset.id, k = el.dataset.k;
+    if (!id || !k) return;
+    var v = el.value === "" ? null : (k === "quoted_price" ? +el.value : el.value);
+    var patch = {}; patch[k] = v;
+    var r = await sb.from("bookings").update(patch).eq("id", id);
+    if (r.error) { alert("บันทึกไม่สำเร็จ: " + r.error.message); return; }
+    all.forEach(function (b) { if (b.id === id) b[k] = v; });
+    if (k === "status") render();
+  });
+  $("#q").addEventListener("input", render);
+  $("#fStatus").addEventListener("change", render);
+  $("#reloadBtn").addEventListener("click", load);
+  $("#csvBtn").addEventListener("click", function () {
+    var cols = ["code", "status", "start_date", "end_date", "pickup_time", "trip_type", "pickup_area", "pickup_place", "destination", "bus_type", "buses", "passengers", "extras", "name", "phone", "line_id", "org", "note", "quoted_price", "admin_note", "created_at"];
+    var csv = [cols.join(",")].concat(all.map(function (b) {
+      return cols.map(function (c) { var v = b[c]; if (Array.isArray(v)) v = v.join("|"); return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(",");
+    })).join("\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "tayai-bookings.csv"; a.click();
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
