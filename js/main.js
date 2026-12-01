@@ -213,7 +213,7 @@
 
   async function sendToDb(b) {
     var payload = Object.assign({}, b, { phone_digits: normPhone(b.phone) });
-    var res = await fetch(CFG.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/bookings", {
+    var res = await fetch(CFG.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/tayai_bookings", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -308,7 +308,7 @@
 
     if (HAS_DB) {
       try {
-        var res = await fetch(CFG.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/get_booking_status", {
+        var res = await fetch(CFG.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/tayai_get_booking_status", {
           method: "POST",
           headers: { "Content-Type": "application/json", apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + CFG.SUPABASE_ANON_KEY },
           body: JSON.stringify({ p_code: code, p_phone: phone })

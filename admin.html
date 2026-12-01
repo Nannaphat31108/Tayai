@@ -113,11 +113,18 @@
   $("#logoutBtn").addEventListener("click", async function () { await sb.auth.signOut(); location.reload(); });
 
   async function showDash() {
-    $("#dash").hidden = false; $("#logoutBtn").hidden = false;
+    $("#logoutBtn").hidden = false;
+    var adm = await sb.rpc("tayai_is_admin");
+    if (adm.error || !adm.data) {
+      $("#loginForm").hidden = false;
+      $("#loginErr").textContent = "บัญชีนี้ไม่มีสิทธิ์ผู้ดูแลของตายายพาทัวร์";
+      await sb.auth.signOut(); $("#logoutBtn").hidden = true; return;
+    }
+    $("#dash").hidden = false;
     await load();
   }
   async function load() {
-    var r = await sb.from("bookings").select("*").order("start_date", { ascending: true });
+    var r = await sb.from("tayai_bookings").select("*").order("start_date", { ascending: true });
     if (r.error) { $("#rows").innerHTML = '<p class="form-error">โหลดข้อมูลไม่ได้: ' + esc(r.error.message) + "</p>"; return; }
     all = r.data || []; render();
   }
@@ -158,7 +165,7 @@
     if (!id || !k) return;
     var v = el.value === "" ? null : (k === "quoted_price" ? +el.value : el.value);
     var patch = {}; patch[k] = v;
-    var r = await sb.from("bookings").update(patch).eq("id", id);
+    var r = await sb.from("tayai_bookings").update(patch).eq("id", id);
     if (r.error) { alert("บันทึกไม่สำเร็จ: " + r.error.message); return; }
     all.forEach(function (b) { if (b.id === id) b[k] = v; });
     if (k === "status") render();

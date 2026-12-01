@@ -22,21 +22,30 @@
 3. ลูกค้ากด **ส่งรายละเอียดทาง LINE**, โทรยืนยัน หรือคัดลอกข้อความ
 4. การจองถูกเก็บในเครื่องลูกค้า แสดงในหัวข้อ “การจองของฉัน”
 
-### โหมดใช้งาน
+### ฐานข้อมูล (เชื่อมแล้ว)
 
-- **ไม่ตั้งค่าอะไร (ค่าเริ่มต้น):** ใช้งานได้เลย การจองไปถึงร้านผ่าน LINE / โทร
-- **เชื่อม Supabase (แนะนำ):** การจองเข้าฐานข้อมูลอัตโนมัติ ดู/จัดการได้ที่ `admin.html` และลูกค้าเช็กสถานะด้วยรหัส + เบอร์โทรได้
+การจองทุกรายการถูกบันทึกเข้า Supabase โปรเจกต์ **Nannaphat31108's Project** ตาราง `tayai_bookings`
+(ทุกอย่างขึ้นต้นด้วย `tayai_` แยกจากตารางของแอปอื่นในโปรเจกต์เดียวกัน) ถ้าเชื่อมต่อไม่ได้ ระบบจะให้ลูกค้าส่งทาง LINE / โทรแทน
 
-### เชื่อม Supabase
+- ดูและจัดการการจองที่ `admin.html` (ล็อกอินด้วยบัญชีผู้ดูแล)
+- ดูข้อมูลดิบได้ที่ Supabase → Table Editor → `tayai_bookings`
 
-1. สร้างโปรเจกต์ที่ supabase.com
-2. เปิด **SQL Editor** แล้ววางเนื้อหา `supabase/schema.sql` → Run
-3. **Authentication → Users → Add user** สร้างบัญชีผู้ดูแล และปิด *Allow new users to sign up*
-4. ใน `js/config.js` ใส่ `SUPABASE_URL` และ `SUPABASE_ANON_KEY` (Project Settings → API)
-5. ถ้ามี LINE Official Account ใส่ `LINE_OA_ID` (เช่น `@tayaitour`) ให้ข้อความส่งเข้า OA โดยตรง
+### เพิ่มบัญชีผู้ดูแล
+
+1. Supabase → **Authentication → Users → Add user → Create new user** ใส่อีเมล/รหัสผ่าน ติ๊ก *Auto Confirm User*
+2. **SQL Editor** รัน:
+   ```sql
+   insert into public.tayai_admins (user_id)
+   select id from auth.users where email = 'อีเมลผู้ดูแล';
+   ```
+
+เฉพาะ user ที่อยู่ใน `tayai_admins` เท่านั้นที่อ่าน/แก้การจองได้ ผู้ใช้อื่นของโปรเจกต์มองไม่เห็น
 
 ความปลอดภัย: ลูกค้า (anon) ทำได้แค่ *เพิ่ม* การจอง อ่านข้อมูลคนอื่นไม่ได้
-การเช็กสถานะใช้ฟังก์ชันที่ต้องตรงทั้งรหัสและเบอร์โทร และคืนเฉพาะสถานะ/วันที่/ปลายทาง
+การเช็กสถานะใช้ฟังก์ชัน `tayai_get_booking_status` ที่ต้องตรงทั้งรหัสและเบอร์โทร และคืนเฉพาะสถานะ/วันที่/ปลายทาง
+`SUPABASE_ANON_KEY` ใน `js/config.js` เป็น public key ใส่ในเว็บได้ — ห้ามใส่ service_role key
+
+หมายเหตุ: Supabase ฟรีจะ pause โปรเจกต์ที่ไม่มีการใช้งาน 7 วัน ถ้าโดน pause ให้กด Restore ใน dashboard
 
 ## ทดสอบในเครื่อง
 
